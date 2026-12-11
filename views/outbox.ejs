@@ -1,0 +1,38 @@
+<%- include('head', { title: 'Outbox - Chaseless', nav: 'outbox', account }) %>
+<main class="wrap">
+  <%- include('notice', { msg, kind }) %>
+  <div class="page-head">
+    <div class="grow">
+      <h1>Outbox</h1>
+      <p class="sub">
+        Everything Chaseless has sent on your behalf.
+        <% if (mode === 'demo') { %>
+          Running in <strong>demo mode</strong>: messages are recorded here instead of emailed, so test clients never get mail. Set <span class="mono">SMTP_URL</span> to send for real.
+        <% } else { %>
+          Live email delivery is on.
+        <% } %>
+      </p>
+    </div>
+  </div>
+
+  <% if (!messages.length) { %>
+    <div class="card"><div class="empty"><div class="big">Nothing sent yet.</div>Send an invoice and the follow-ups will show up here as they go out.</div></div>
+  <% } else { %>
+    <% messages.forEach(function (m) { %>
+      <div class="email">
+        <div class="head">
+          <div class="subject"><%= m.subject %></div>
+          <div>
+            To <span class="mono"><%= m.to_email %></span>
+            &middot; <%= h.datetime(m.created_at) %>
+            &middot; <span class="pill <%= m.delivery === 'sent' ? 'paid' : m.delivery === 'failed' ? 'overdue' : 'ghost' %>"><%= m.delivery %></span>
+            <% if (m.number) { %> &middot; <a href="/invoices/<%= m.invoice_id %>" class="mono"><%= m.number %></a><% } %>
+            <% if (m.kind === 'invoice') { %> &middot; <span class="pill sent">invoice</span><% } %>
+          </div>
+        </div>
+        <pre><%= m.body %></pre>
+      </div>
+    <% }) %>
+  <% } %>
+</main>
+<%- include('foot') %>

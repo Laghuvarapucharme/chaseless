@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in - Chaseless</title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f5f54'/><text x='16' y='23' font-size='20' font-family='Georgia,serif' fill='%23fff' text-anchor='middle'>C</text></svg>">
+</head>
+<body>
+<div class="login-shell">
+  <div class="login-card">
+    <div class="brand">Chaseless <span>beta</span></div>
+    <p class="tagline">Invoices that chase themselves.</p>
+    <%- include('notice', { msg, kind }) %>
+    <form method="post" action="/login">
+      <input type="hidden" name="next" value="<%= next || '/' %>">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="<%= email || '' %>" required autofocus autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required autocomplete="current-password">
+      </div>
+      <button class="btn primary" type="submit" style="width:100%;justify-content:center">Sign in</button>
+    </form>
+    <% if (demo) { %>
+      <div class="demo-hint">
+        <strong>Reviewer login</strong><br>
+        <span class="mono"><%= demo.email %></span><br>
+        <span class="mono"><%= demo.password %></span>
+      </div>
+    <% } %>
+  </div>
+</div>
+</body>
+</html>

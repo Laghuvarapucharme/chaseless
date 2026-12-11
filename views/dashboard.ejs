@@ -1,0 +1,121 @@
+<%- include('head', { title: 'Invoices - Chaseless', nav: 'dashboard', account }) %>
+<main class="wrap">
+  <%- include('notice', { msg, kind }) %>
+
+  <div class="page-head">
+    <div class="grow">
+      <h1>Receivables</h1>
+      <p class="sub">Claude creates them, you approve them, Chaseless chases them.</p>
+    </div>
+    <div class="actions">
+      <form method="post" action="/run-followups"><button class="btn" type="submit" title="Normally runs on a timer every few minutes">Run follow-ups now</button></form>
+      <form method="post" action="/invoices"><button class="btn primary" type="submit">New invoice</button></form>
+    </div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile">
+      <div class="label">Outstanding</div>
+      <div class="value"><%= h.money(summary.outstanding, account.currency) %></div>
+      <div class="foot"><%= summary.invoice_counts.sent %> sent, unpaid</div>
+    </div>
+    <div class="tile <%= summary.overdue > 0 ? 'alert' : '' %>">
+      <div class="label">Overdue</div>
+      <div class="value"><%= h.money(summary.overdue, account.currency) %></div>
+      <div class="foot"><%= summary.invoice_counts.overdue %> past due date</div>
+    </div>
+    <div class="tile">
+      <div class="label">Drafts</div>
+      <div class="value"><%= h.money(summary.draft, account.currency) %></div>
+      <div class="foot"><%= summary.invoice_counts.draft %> waiting for you</div>
+    </div>
+    <div class="tile">
+      <div class="label">Collected</div>
+      <div class="value"><%= h.money(summary.paid_total, account.currency) %></div>
+      <div class="foot"><%= summary.invoice_counts.paid %> paid</div>
+    </div>
+    <div class="tile">
+      <div class="label">Follow-ups queued</div>
+      <div class="value"><%= queued %></div>
+      <div class="foot">sending without you</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2 class="grow">All invoices</h2>
+      <span class="sub"><a href="/?status=sent">Sent</a> &middot; <a href="/?overdue=1">Overdue</a> &middot; <a href="/?status=draft">Drafts</a> &middot; <a href="/">All</a></span>
+    </div>
+
+    <% if (!invoices.length) { %>
+      <div class="empty">
+        <div class="big">Nothing here yet.</div>
+        Ask your Claude: &ldquo;Invoice Northwind 4,800 for the October retainer, net 14.&rdquo;
+      </div>
+    <% } else { %>
+      <table>
+        <thead>
+          <tr>
+            <th>Invoice</th>
+            <th>Client</th>
+            <th class="num">Amount</th>
+            <th>Due</th>
+            <th>Status</th>
+            <th class="hide-sm">Follow-ups</th>
+          </tr>
+        </thead>
+        <tbody>
+        <% for (const inv of invoices) { %>
+          <tr class="row-link">
+            <td>
+              <a href="/invoices/<%= inv.id %>" class="mono"><%= inv.number %></a>
+              <% if (inv.created_via === 'claude') { %><span class="pill claude">Claude</span><% } %>
+            </td>
+            <td>
+              <%= inv.client_company || inv.client_name %>
+              <% if (inv.client_company && inv.client_name) { %><br><small><%= inv.client_name %></small><% } %>
+            </td>
+            <td class="num"><%= h.money(inv.total, inv.currency) %></td>
+            <td>
+              <%= h.date(inv.due_date) %>
+              <% if (inv.is_overdue) { %><br><small style="color:var(--danger)"><%= inv.days_overdue %>d late</small><% } %>
+            </td>
+            <td>
+              <% if (inv.is_overdue) { %>
+                <span class="pill overdue">Overdue</span>
+              <% } else { %>
+                <span class="pill <%= inv.status %>"><%= inv.status %></span>
+              <% } %>
+            </td>
+            <td class="hide-sm">
+              <% if (inv.status === 'sent' && inv.reminders_pending) { %>
+                <small><%= inv.reminders_pending %> queued</small>
+              <% } else if (inv.status === 'paid') { %>
+                <small>stopped</small>
+              <% } else { %>
+                <small>&mdash;</small>
+              <% } %>
+            </td>
+          </tr>
+        <% } %>
+        </tbody>
+      </table>
+    <% } %>
+  </div>
+
+  <% if (summary.top_debtors.length) { %>
+  <div class="card">
+    <h3>Ageing</h3>
+    <table>
+      <thead><tr><th>Bucket</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+        <tr><td>Not yet due</td><td class="num"><%= h.money(summary.aging.current, account.currency) %></td></tr>
+        <tr><td>1&ndash;30 days late</td><td class="num"><%= h.money(summary.aging['1_30_days'], account.currency) %></td></tr>
+        <tr><td>31&ndash;60 days late</td><td class="num"><%= h.money(summary.aging['31_60_days'], account.currency) %></td></tr>
+        <tr><td>60+ days late</td><td class="num"><%= h.money(summary.aging['60_plus_days'], account.currency) %></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <% } %>
+</main>
+<%- include('foot') %>

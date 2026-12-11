@@ -1,0 +1,86 @@
+<%- include('head', { title: 'Connect Claude - Chaseless', nav: 'settings', account }) %>
+<main class="wrap narrow">
+  <%- include('notice', { msg, kind }) %>
+  <div class="page-head">
+    <div class="grow">
+      <h1>Connect Claude</h1>
+      <p class="sub">One URL. Your Claude plan does the thinking; Chaseless does the rest.</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Your MCP URL</h3>
+    <p class="sub">Treat it like a password: it is the key to this account.</p>
+    <div class="copyrow">
+      <input type="text" readonly value="<%= mcpUrl %>" id="mcpurl" onclick="this.select()">
+      <button class="btn" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('mcpurl').value);this.textContent='Copied'">Copy</button>
+    </div>
+    <form method="post" action="/settings/rotate" style="margin-top:.75rem" onsubmit="return confirm('Rotate the token? Any Claude connection using the old URL will stop working.')">
+      <button class="btn small danger" type="submit">Rotate token</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>Claude desktop or web</h3>
+    <ol class="sub" style="padding-left:1.1rem">
+      <li>Settings &rarr; Connectors &rarr; <strong>Add custom connector</strong>.</li>
+      <li>Name it <strong>Chaseless</strong> and paste the URL above.</li>
+      <li>Save, then start a new chat. The eight Chaseless tools appear in the tools list.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3>Claude Code</h3>
+    <div class="codeblock">claude mcp add --transport http chaseless <%= mcpUrl %></div>
+  </div>
+
+  <div class="card">
+    <h3>Then say something like</h3>
+    <ul class="sub" style="padding-left:1.1rem">
+      <li>&ldquo;Invoice Northwind Logistics 4,800 USD for the October retainer, net 14. Write a polite follow-up sequence; they usually pay late.&rdquo;</li>
+      <li>&ldquo;Here is the email thread with Harbour Studios. Work out what we agreed and raise the invoice.&rdquo;</li>
+      <li>&ldquo;How much am I owed, and who should I chase first?&rdquo;</li>
+      <li>&ldquo;Meridian paid INV-2026-0002 by bank transfer. Stop chasing them.&rdquo;</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h3>Sender details</h3>
+    <form method="post" action="/settings">
+      <div class="grid2">
+        <div class="field">
+          <label for="company_name">Business name</label>
+          <input id="company_name" name="company_name" type="text" value="<%= account.company_name %>" required>
+        </div>
+        <div class="field">
+          <label for="from_name">Sign follow-ups as</label>
+          <input id="from_name" name="from_name" type="text" value="<%= account.from_name || '' %>">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="reply_to">Reply-to address</label>
+          <input id="reply_to" name="reply_to" type="email" value="<%= account.reply_to || '' %>">
+        </div>
+        <div class="field">
+          <label for="pay_link">Payment link <small style="text-transform:none;letter-spacing:0">(Stripe, bank page, anything)</small></label>
+          <input id="pay_link" name="pay_link" type="text" value="<%= account.pay_link || '' %>" placeholder="leave blank to use the invoice page">
+        </div>
+      </div>
+      <button class="btn primary" type="submit">Save</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>What is running</h3>
+    <table>
+      <tbody>
+        <tr><td>Follow-up scheduler</td><td class="mono">every <%= tickSeconds %>s</td></tr>
+        <tr><td>Email delivery</td><td class="mono"><%= mode === 'demo' ? 'demo mode (outbox only)' : 'live SMTP' %></td></tr>
+        <tr><td>Database</td><td class="mono"><%= dbKind %></td></tr>
+        <tr><td>AI inside Chaseless</td><td class="mono">none</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+<%- include('foot') %>

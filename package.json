@@ -1,0 +1,28 @@
+{
+  "name": "chaseless",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Chaseless - invoices that chase themselves. Claude writes them, Chaseless hosts, sends and follows up. No AI inside.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed": "node src/seed.js",
+    "smoke": "node test/smoke.mjs",
+    "check:no-ai": "node scripts/no-ai-check.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "bcryptjs": "^3.0.3",
+    "cookie-parser": "^1.4.7",
+    "ejs": "^7.0.2",
+    "express": "^4.22.3",
+    "nodemailer": "^10.6.6",
+    "pg": "^8.23.1",
+    "zod": "^3.25.76"
+  }
+}

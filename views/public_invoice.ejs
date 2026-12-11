@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= inv.number %> from <%= inv.company_name %></title>
+<link rel="stylesheet" href="/styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%231f5f54'/><text x='16' y='23' font-size='20' font-family='Georgia,serif' fill='%23fff' text-anchor='middle'>C</text></svg>">
+</head>
+<body>
+<main class="wrap narrow">
+  <%- include('notice', { msg, kind }) %>
+
+  <div class="doc">
+    <div class="doc-head">
+      <div>
+        <div class="from"><%= inv.company_name %></div>
+        <% if (inv.reply_to) { %><small class="mono"><%= inv.reply_to %></small><% } %>
+        <p class="sub" style="margin-top:1rem">
+          <strong>Billed to</strong><br>
+          <%= inv.client_company || inv.client_name %><br>
+          <% if (inv.client_company && inv.client_name) { %><%= inv.client_name %><br><% } %>
+          <% if (inv.client_email) { %><span class="mono"><%= inv.client_email %></span><% } %>
+        </p>
+      </div>
+      <div class="meta">
+        <div class="number"><%= inv.number %></div>
+        <div>Issued <%= h.date(inv.issue_date) %></div>
+        <div>Due <%= h.date(inv.due_date) %></div>
+        <% if (inv.purchase_order) { %><div>PO <%= inv.purchase_order %></div><% } %>
+        <div style="margin-top:.6rem">
+          <% if (inv.status === 'paid') { %>
+            <span class="paidstamp">Paid</span>
+          <% } else if (inv.is_overdue) { %>
+            <span class="pill overdue"><%= inv.days_overdue %> days overdue</span>
+          <% } else if (inv.status === 'sent') { %>
+            <span class="pill sent">Due in <%= inv.days_until_due %> days</span>
+          <% } else { %>
+            <span class="pill draft">Draft</span>
+          <% } %>
+        </div>
+      </div>
+    </div>
+
+    <table>
+      <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Unit</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+        <% inv.items.forEach(function (it) { %>
+          <tr>
+            <td><%= it.description %></td>
+            <td class="num"><%= it.qty %></td>
+            <td class="num"><%= h.money(it.unit_price, inv.currency) %></td>
+            <td class="num"><%= h.money(it.amount, inv.currency) %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+      <tfoot>
+        <tr class="total-row">
+          <td colspan="3" style="text-align:right">Total due</td>
+          <td class="num"><%= h.money(inv.total, inv.currency) %></td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <% if (inv.notes) { %><p class="sub" style="margin-top:1.25rem"><%= inv.notes %></p><% } %>
+    <% if (inv.terms) { %><p class="sub"><strong>Terms.</strong> <%= inv.terms %></p><% } %>
+
+    <% if (inv.status !== 'paid' && inv.status !== 'void') { %>
+      <hr>
+      <div class="actions">
+        <% if (inv.pay_link) { %>
+          <a class="btn primary" href="<%= inv.pay_link %>" target="_blank" rel="noopener">Pay <%= h.money(inv.total, inv.currency) %></a>
+        <% } %>
+        <form method="post" action="/i/<%= inv.public_id %>/paid">
+          <button class="btn <%= inv.pay_link ? '' : 'primary' %>" type="submit">I have paid this</button>
+        </form>
+        <small>Marking it paid stops the reminders.</small>
+      </div>
+    <% } %>
+  </div>
+
+  <p class="sub" style="text-align:center;margin-top:1.25rem;font-size:.8rem">
+    Sent with Chaseless
+  </p>
+</main>
+</body>
+</html>

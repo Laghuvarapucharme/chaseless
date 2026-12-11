@@ -1,0 +1,250 @@
+<%- include('head', { title: inv.number + ' - Chaseless', nav: 'dashboard', account }) %>
+<main class="wrap">
+  <%- include('notice', { msg, kind }) %>
+
+  <div class="page-head">
+    <div class="grow">
+      <p class="sub"><a href="/">&larr; All invoices</a></p>
+      <h1 style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap">
+        <span class="mono"><%= inv.number %></span>
+        <% if (inv.is_overdue) { %><span class="pill overdue"><%= inv.days_overdue %> days overdue</span>
+        <% } else { %><span class="pill <%= inv.status %>"><%= inv.status %></span><% } %>
+        <% if (inv.created_via === 'claude') { %><span class="pill claude">Created by Claude</span><% } %>
+      </h1>
+      <p class="sub">
+        <%= inv.client_company || inv.client_name %> &middot; <%= h.money(inv.total, inv.currency) %> &middot;
+        due <%= h.date(inv.due_date) %>
+        <% if (inv.status === 'paid') { %> &middot; paid <%= h.date(inv.paid_at) %><% } %>
+      </p>
+    </div>
+    <div class="actions">
+      <a class="btn" href="/i/<%= inv.public_id %>" target="_blank">Client view</a>
+      <% if (inv.status === 'draft') { %>
+        <form method="post" action="/invoices/<%= inv.id %>/send" onsubmit="return confirm('Send this invoice to <%= (inv.client_email || 'the client') %> and arm the follow-up plan?')">
+          <button class="btn primary" type="submit">Send invoice</button>
+        </form>
+      <% } else if (inv.status === 'sent') { %>
+        <form method="post" action="/invoices/<%= inv.id %>/paid"><button class="btn primary" type="submit">Mark paid</button></form>
+        <form method="post" action="/invoices/<%= inv.id %>/void"><button class="btn danger" type="submit">Void</button></form>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (inv.status === 'sent') { %>
+    <div class="notice <%= inv.is_overdue ? 'warn' : 'info' %>">
+      <% if (pendingSteps.length) { %>
+        Next follow-up: <strong><%= h.date(pendingSteps[0].send_date) %></strong> &mdash; &ldquo;<%= pendingSteps[0].subject_preview %>&rdquo;
+        <% if (pendingSteps.length > 1) { %> (<%= pendingSteps.length %> queued)<% } %>
+      <% } else if (!inv.reminders_on) { %>
+        Follow-ups are paused for this invoice.
+      <% } else { %>
+        Every follow-up in the plan has been sent.
+      <% } %>
+    </div>
+  <% } %>
+
+  <form method="post" action="/invoices/<%= inv.id %>">
+    <div class="card">
+      <div class="card-head"><h2 class="grow">The invoice</h2><small>Edit anything. Claude's draft is a starting point.</small></div>
+
+      <div class="grid3">
+        <div class="field">
+          <label for="client_name">Client contact</label>
+          <input id="client_name" name="client_name" type="text" value="<%= inv.client_name %>" required>
+        </div>
+        <div class="field">
+          <label for="client_company">Company</label>
+          <input id="client_company" name="client_company" type="text" value="<%= inv.client_company || '' %>">
+        </div>
+        <div class="field">
+          <label for="client_email">Email for invoices</label>
+          <input id="client_email" name="client_email" type="email" value="<%= inv.client_email || '' %>">
+        </div>
+      </div>
+
+      <div class="grid3">
+        <div class="field">
+          <label for="issue_date">Issue date</label>
+          <input id="issue_date" name="issue_date" type="date" value="<%= inv.issue_date %>">
+        </div>
+        <div class="field">
+          <label for="due_date">Due date</label>
+          <input id="due_date" name="due_date" type="date" value="<%= inv.due_date %>">
+        </div>
+        <div class="field">
+          <label for="purchase_order">PO / reference</label>
+          <input id="purchase_order" name="purchase_order" type="text" value="<%= inv.purchase_order || '' %>" placeholder="optional">
+        </div>
+      </div>
+
+      <h3 style="margin-top:.5rem">Line items</h3>
+      <table id="items">
+        <thead>
+          <tr><th style="width:52%">Description</th><th class="num" style="width:12%">Qty</th><th class="num" style="width:18%">Unit price</th><th class="num" style="width:14%">Amount</th><th style="width:4%"></th></tr>
+        </thead>
+        <tbody>
+          <% inv.items.forEach(function (it) { %>
+          <tr>
+            <td><input name="desc[]" type="text" value="<%= it.description %>" required></td>
+            <td><input name="qty[]" type="number" step="0.01" min="0" value="<%= it.qty %>" class="line-qty num"></td>
+            <td><input name="price[]" type="number" step="0.01" value="<%= it.unit_price %>" class="line-price num"></td>
+            <td class="num line-amount"><%= h.money(it.amount, inv.currency) %></td>
+            <td><button type="button" class="btn small remove-row" title="Remove">&times;</button></td>
+          </tr>
+          <% }) %>
+        </tbody>
+        <tfoot>
+          <tr class="total-row">
+            <td colspan="3" style="text-align:right">Total</td>
+            <td class="num" id="grand-total"><%= h.money(inv.total, inv.currency) %></td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+      <p style="margin-top:.6rem"><button type="button" class="btn small" id="add-row">+ Add line</button></p>
+
+      <div class="grid2" style="margin-top:.5rem">
+        <div class="field">
+          <label for="notes">Note on the invoice</label>
+          <textarea id="notes" name="notes" style="min-height:4rem"><%= inv.notes || '' %></textarea>
+        </div>
+        <div class="field">
+          <label for="terms">Payment terms</label>
+          <textarea id="terms" name="terms" style="min-height:4rem"><%= inv.terms || '' %></textarea>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn primary" type="submit">Save changes</button>
+        <select name="currency" style="width:auto">
+          <% ['USD','SGD','EUR','GBP','INR','AUD','AED','IDR'].forEach(function (c) { %>
+            <option value="<%= c %>" <%= inv.currency === c ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
+        </select>
+      </div>
+    </div>
+  </form>
+
+  <div class="card">
+    <div class="card-head">
+      <div class="grow">
+        <h2>Follow-up plan</h2>
+        <small>Written by Claude, sent by Chaseless. Placeholders are filled in at send time.</small>
+      </div>
+      <form method="post" action="/invoices/<%= inv.id %>/reminders/toggle">
+        <button class="btn small" type="submit"><%= inv.reminders_on ? 'Pause follow-ups' : 'Resume follow-ups' %></button>
+      </form>
+    </div>
+
+    <form method="post" action="/invoices/<%= inv.id %>/reminders">
+      <div id="steps">
+        <% steps.forEach(function (s, i) { %>
+        <div class="step <%= s.status %>">
+          <div class="step-head">
+            <input class="offset-input mono" name="offset[]" type="number" value="<%= s.offset_days %>" <%= s.status === 'pending' ? '' : 'readonly' %>>
+            <span class="when"><%= Math.abs(s.offset_days) %> day<%= Math.abs(s.offset_days) === 1 ? '' : 's' %> <%= s.offset_days < 0 ? 'before' : 'after' %> due &rarr; <%= h.date(s.send_date) %></span>
+            <span class="pill <%= s.status === 'sent' ? 'paid' : s.status === 'cancelled' ? 'void' : 'ghost' %>"><%= s.status %></span>
+            <span style="margin-left:auto"></span>
+            <% if (s.status === 'pending' && inv.status === 'sent') { %>
+              <button class="btn small" type="submit" formaction="/invoices/<%= inv.id %>/reminders/<%= s.id %>/send" formnovalidate>Send now</button>
+            <% } %>
+            <% if (s.status === 'pending') { %>
+              <button type="button" class="btn small remove-step" title="Remove this step">&times;</button>
+            <% } %>
+          </div>
+          <input type="hidden" name="step_id[]" value="<%= s.id %>">
+          <div class="field">
+            <input name="subject[]" type="text" value="<%= s.subject %>" placeholder="Subject line" <%= s.status === 'pending' ? '' : 'readonly' %>>
+          </div>
+          <textarea name="body[]" <%= s.status === 'pending' ? '' : 'readonly' %>><%= s.body %></textarea>
+          <% if (s.status === 'sent' && s.sent_at) { %>
+            <p class="inline-note">Sent <%= h.datetime(s.sent_at) %> &middot; <a href="/outbox">see it in the outbox</a></p>
+          <% } %>
+        </div>
+        <% }) %>
+      </div>
+      <div class="actions">
+        <button class="btn primary" type="submit">Save plan</button>
+        <button type="button" class="btn" id="add-step">+ Add a step</button>
+        <small>Placeholders: <span class="mono"><%= placeholders.join(' ') %></span></small>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h3>History</h3>
+    <ul class="timeline">
+      <% inv.events.forEach(function (e) { %>
+        <li class="<%= e.actor === 'claude' ? 'claude' : e.actor === 'scheduler' ? 'system' : '' %>">
+          <span class="when"><%= h.datetime(e.created_at) %></span>
+          <% if (e.actor === 'claude') { %><span class="pill claude">Claude</span><% } %>
+          <% if (e.actor === 'scheduler') { %><span class="pill sent">auto</span><% } %>
+          <%= e.detail %>
+        </li>
+      <% }) %>
+    </ul>
+  </div>
+</main>
+
+<template id="row-tpl">
+  <tr>
+    <td><input name="desc[]" type="text" required></td>
+    <td><input name="qty[]" type="number" step="0.01" min="0" value="1" class="line-qty num"></td>
+    <td><input name="price[]" type="number" step="0.01" value="0" class="line-price num"></td>
+    <td class="num line-amount">&mdash;</td>
+    <td><button type="button" class="btn small remove-row">&times;</button></td>
+  </tr>
+</template>
+
+<template id="step-tpl">
+  <div class="step pending">
+    <div class="step-head">
+      <input class="offset-input mono" name="offset[]" type="number" value="14">
+      <span class="when">days after due</span>
+      <span class="pill ghost">new</span>
+      <span style="margin-left:auto"></span>
+      <button type="button" class="btn small remove-step">&times;</button>
+    </div>
+    <input type="hidden" name="step_id[]" value="new">
+    <div class="field"><input name="subject[]" type="text" placeholder="Subject line"></div>
+    <textarea name="body[]" placeholder="Hi {{client_name}}, ..."></textarea>
+  </div>
+</template>
+
+<script>
+  var CURRENCY = <%- JSON.stringify(inv.currency) %>;
+  function fmt(n) {
+    var sym = { USD:'$', SGD:'S$', EUR:'€', GBP:'£', INR:'₹', AUD:'A$', AED:'AED ', IDR:'Rp' }[CURRENCY] || (CURRENCY + ' ');
+    return sym + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function recalc() {
+    var total = 0;
+    document.querySelectorAll('#items tbody tr').forEach(function (tr) {
+      var q = parseFloat(tr.querySelector('.line-qty').value) || 0;
+      var p = parseFloat(tr.querySelector('.line-price').value) || 0;
+      var amt = Math.round(q * p * 100) / 100;
+      total += amt;
+      tr.querySelector('.line-amount').textContent = fmt(amt);
+    });
+    document.getElementById('grand-total').textContent = fmt(total);
+  }
+  document.addEventListener('input', function (e) {
+    if (e.target.matches('.line-qty, .line-price')) recalc();
+  });
+  document.getElementById('add-row').addEventListener('click', function () {
+    document.querySelector('#items tbody').appendChild(document.getElementById('row-tpl').content.cloneNode(true));
+    recalc();
+  });
+  document.getElementById('add-step').addEventListener('click', function () {
+    document.getElementById('steps').appendChild(document.getElementById('step-tpl').content.cloneNode(true));
+  });
+  document.addEventListener('click', function (e) {
+    if (e.target.matches('.remove-row')) {
+      var rows = document.querySelectorAll('#items tbody tr');
+      if (rows.length > 1) { e.target.closest('tr').remove(); recalc(); }
+    }
+    if (e.target.matches('.remove-step')) e.target.closest('.step').remove();
+  });
+  recalc();
+</script>
+<%- include('foot') %>
